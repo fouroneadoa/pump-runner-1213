@@ -70,6 +70,7 @@ type MintState = {
   peakSlot: number;
   trades: Trade[];
   confirmed: boolean; // ever passed breadth confirmation
+  lastBreadthCheck: number;
   snaps: { slot: number; price: number }[];
   complete: boolean;
 };
@@ -103,6 +104,7 @@ let probeLossSol = 0;
 let halted = false;
 let orderSeq = 0;
 let lastMainEntrySlot = -1e9;
+let lastScanSlot = -1e9;
 let capitalSol = 10;
 
 function elapsedSec(): number {
@@ -117,7 +119,7 @@ function mintState(mint: string, slot: number): MintState {
     m = {
       mint, firstSlot: slot, createdSlot: null, price: 0, realSol: 0,
       virtualSol: 0, peakPrice: 0, peakSlot: slot, trades: [],
-      confirmed: false, snaps: [], complete: false,
+      confirmed: false, lastBreadthCheck: -1e9, snaps: [], complete: false,
     };
     mints.set(mint, m);
   }
@@ -394,6 +396,8 @@ function maybeEntries(orders: Order[]): void {
   if (halted || hours >= P.noNewAfterH || pnl >= P.bankStopPnl) return;
   if (mainCount >= P.maxMainPositions + (bankedSol >= 0.25 ? 1 : 0)) return;
   if (curSlot - lastMainEntrySlot < P.entryCooldownSlots) return;
+  if (curSlot - lastScanSlot < 100) return; // throttle full-universe scans
+  lastScanSlot = curSlot;
   if (regimeNegative(curSlot)) return; // broad negative breadth: stand in cash
   let size = P.baseSize;
   if (bankedSol >= 0.25) size = 0.35;
@@ -448,7 +452,8 @@ function onEvent(ev: any): void {
     if (m.snaps.length > 400) m.snaps.splice(0, m.snaps.length - 400);
   }
   // breadth confirmation is sticky for the dip-ladder
-  if (!m.confirmed && m.trades.length >= 8) {
+  if (!m.confirmed && m.trades.length >= 8 && slot - m.lastBreadthCheck >= 50) {
+    m.lastBreadthCheck = slot;
     const b = breadth(m, slot);
     if (
       b.buyers >= P.minBuyers && b.buyVol >= P.minBuyVol &&
