@@ -15,10 +15,10 @@ import { createInterface } from "node:readline";
 // ---- tuned constants (SOL units unless noted) ----
 const P = {
   windowSlots: 2500, // breadth lookback
-  minBuyers: 7, // distinct buyers in window (sampled universe scale)
-  buySellRatio: 1.6,
-  whaleMaxShare: 0.35, // largest single buyer share of buy volume
-  minBuyVol: 2.5, // SOL of buys in window
+  minBuyers: 6, // distinct buyers in window (sampled universe scale)
+  buySellRatio: 1.5,
+  whaleMaxShare: 0.4, // largest single buyer share of buy volume
+  minBuyVol: 2.0, // SOL of buys in window
   realMin: 12, // real SOL reserves band for a main entry
   realMax: 28,
   minAgeSlots: 500, // observed age before a main entry
@@ -26,7 +26,7 @@ const P = {
   dipMin: 0.18, // dip-ladder: fall from peak between these
   dipMax: 0.42,
   baseSize: 0.25,
-  maxMainPositions: 2, // concurrency is earned, not assumed; slots kept for probes
+  maxMainPositions: 3, // concurrency is earned, not assumed; slots kept for probes
   baseCeiling: 1.6, // exposure ceiling before any banked profit
   ceilingStep: 0.4, // per +0.25 SOL banked
   ceilingMax: 3.2,
@@ -43,7 +43,7 @@ const P = {
   bankStopPnl: 1.0, // stop opening main positions
   noNewAfterH: 5.25,
   flattenAfterH: 5.8,
-  probeSize: 0.02,
+  probeSize: 0.012,
   probeBudgetOut: 0.15, // max outstanding probe cost
   probeLossBudget: 0.15, // max cumulative probe loss
   probeTp: 0.08,
@@ -51,7 +51,7 @@ const P = {
   probeHoldSlots: 800,
   distinctTarget: 22,
   orderCapFrac: 0.009, // stay under max_order_bps_of_real_reserve=100
-  entryCooldownSlots: 4000,
+  entryCooldownSlots: 2500,
   slippageBps: 2500,
 };
 

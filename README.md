@@ -18,8 +18,8 @@ fees, breadth entries buy local tops (median forward return deeply negative,
 but the intraday spike is real), and distinct-mint pace missed the 20-coin
 guardrail. So this bot:
 
-- **Breadth-confirmed entries only** — over a 2,500-slot window: ≥7 distinct
-  buyers, ≥2.5 SOL buy volume, buy/sell ≥1.6, largest buyer ≤35% of buy
+- **Breadth-confirmed entries only** — over a 2,500-slot window: ≥6 distinct
+  buyers, ≥2.0 SOL buy volume, buy/sell ≥1.5, largest buyer ≤40% of buy
   volume, real reserves 12–28 SOL, momentum not already parabolic; or an
   18–42% dip on a mint that already proved breadth and re-confirms it.
   Broad negative regime breadth (aggregate buy < 0.85× sell) stands in cash.
@@ -27,12 +27,12 @@ guardrail. So this bot:
   3/4 at +40%; the last 1/4 trails (arms at +80% peak, exits 35% below
   peak). A +25% spike fading 25%, a 500-slot stall, or 3,000 slots without
   running rotates capital out. No full-position take-profit cap.
-- **Earned ceiling** — base size 0.25 SOL, at most 2 concurrent main
+- **Earned ceiling** — base size 0.25 SOL, at most 3 concurrent main
   positions and a 1.6 SOL exposure ceiling; every +0.25 SOL banked raises
-  the ceiling by 0.4 SOL (max 3.2) and unlocks a third slot. At +0.5 SOL
+  the ceiling by 0.4 SOL (max 3.2) and unlocks a fourth slot. At +0.5 SOL
   portfolio PnL new size halves, at +1.0 SOL no new main positions, at
   −0.30 SOL everything flattens. No new main entries after 5.25h, flat by 5.8h.
-- **Distinct pace-keeper** — 0.02 SOL probes (TP +8% / SL −8% / 800-slot
+- **Distinct pace-keeper** — 0.012 SOL probes (TP +8% / SL −8% / 800-slot
   time-stop, ≤0.15 SOL outstanding and ≤0.15 SOL cumulative probe loss)
   front-load distinct-mint pace toward 22 coins, finishing by ~3.75h, so
   the 20-coin round-trip guardrail is met without betting the book on it.
