@@ -15,43 +15,43 @@ import { createInterface } from "node:readline";
 // ---- tuned constants (SOL units unless noted) ----
 const P = {
   windowSlots: 2500, // breadth lookback
-  minBuyers: 5, // distinct buyers in window (sampled universe scale)
-  buySellRatio: 1.3,
-  whaleMaxShare: 0.45, // largest single buyer share of buy volume
-  minBuyVol: 1.2, // SOL of buys in window
+  minBuyers: 7, // distinct buyers in window (sampled universe scale)
+  buySellRatio: 1.6,
+  whaleMaxShare: 0.35, // largest single buyer share of buy volume
+  minBuyVol: 2.5, // SOL of buys in window
   realMin: 12, // real SOL reserves band for a main entry
-  realMax: 70,
+  realMax: 28,
   minAgeSlots: 500, // observed age before a main entry
   maxAgeSlots: 90000,
   dipMin: 0.18, // dip-ladder: fall from peak between these
   dipMax: 0.42,
-  baseSize: 0.3,
-  maxMainPositions: 4, // 5th slot kept for a pace probe
+  baseSize: 0.25,
+  maxMainPositions: 2, // concurrency is earned, not assumed; slots kept for probes
   baseCeiling: 1.6, // exposure ceiling before any banked profit
   ceilingStep: 0.4, // per +0.25 SOL banked
   ceilingMax: 3.2,
-  stopLoss: -0.15,
-  partial1: 0.3, // sell 1/3
-  partial2: 1.0, // sell another 1/3
-  trailArm: 1.5, // trailing runner arms at +150% peak
-  trailGiveback: 0.4, // sell rest 40% below peak once armed
-  stallSlots: 1200, // rotate out of a position that never ran
-  stallMaxRet: 0.05,
+  stopLoss: -0.1,
+  partial1: 0.15, // sell 1/2: bank the intraday spike
+  partial2: 0.4, // sell to 3/4, keep a 1/4 runner
+  trailArm: 0.8, // trailing runner arms at +80% peak
+  trailGiveback: 0.35, // sell rest 35% below peak once armed
+  stallSlots: 500, // rotate out of a position that never ran
+  stallMaxRet: 0.02,
   maxHoldSlots: 30000,
   haltPnl: -0.3, // flatten and stand in cash
   bankHalfPnl: 0.5, // halve new size
   bankStopPnl: 1.0, // stop opening main positions
   noNewAfterH: 5.25,
   flattenAfterH: 5.8,
-  probeSize: 0.03,
+  probeSize: 0.02,
   probeBudgetOut: 0.15, // max outstanding probe cost
   probeLossBudget: 0.15, // max cumulative probe loss
-  probeTp: 0.1,
-  probeSl: -0.1,
-  probeHoldSlots: 1500,
+  probeTp: 0.08,
+  probeSl: -0.08,
+  probeHoldSlots: 800,
   distinctTarget: 22,
   orderCapFrac: 0.009, // stay under max_order_bps_of_real_reserve=100
-  entryCooldownSlots: 500,
+  entryCooldownSlots: 4000,
   slippageBps: 2500,
 };
 
@@ -257,18 +257,27 @@ function updateExits(orders: Order[]): void {
     } else if (ret <= P.stopLoss) {
       p.targetFrac = 1; p.closing = true;
     } else {
-      if (ret >= P.partial2) p.targetFrac = Math.max(p.targetFrac, 2 / 3);
-      else if (ret >= P.partial1) p.targetFrac = Math.max(p.targetFrac, 1 / 3);
+      if (ret >= P.partial2) p.targetFrac = Math.max(p.targetFrac, 3 / 4);
+      else if (ret >= P.partial1) p.targetFrac = Math.max(p.targetFrac, 1 / 2);
       // wide trailing runner: only after a real run, give back 40% of peak
       if (p.peakRet >= P.trailArm && m.price <= p.entryPrice * (1 + p.peakRet) * (1 - P.trailGiveback)) {
         p.targetFrac = 1; p.closing = true;
       }
-      // breakeven guard once the first third is banked
-      if (p.soldFrac >= 1 / 3 - 1e-9 && ret <= -0.05 && p.targetFrac < 1) {
+      // spike giveback: a +30% spike that fades 28% is over, bank the rest
+      if (p.peakRet >= 0.25 && p.peakRet < P.trailArm &&
+          m.price <= p.entryPrice * (1 + p.peakRet) * 0.75) {
+        p.targetFrac = 1; p.closing = true;
+      }
+      // time stop: only a proven runner may sit past 3000 slots
+      if (age >= 3000 && ret < 0.3 && p.peakRet < P.trailArm) {
+        p.targetFrac = 1; p.closing = true;
+      }
+      // breakeven guard once the first half is banked
+      if (p.soldFrac >= 1 / 2 - 1e-9 && ret <= -0.02 && p.targetFrac < 1) {
         p.targetFrac = 1; p.closing = true;
       }
       // stall rotation: capital earns nothing sitting in a non-runner
-      if (age >= P.stallSlots && ret < P.stallMaxRet && p.peakRet < 0.25) {
+      if (age >= P.stallSlots && ret < P.stallMaxRet && p.peakRet < 0.18) {
         p.targetFrac = 1; p.closing = true;
       }
       if (age >= P.maxHoldSlots && ret < 0.5) {
@@ -314,15 +323,15 @@ function mainCandidates(slot: number): Candidate[] {
     if (breadthOk) m.confirmed = true;
     const ago = priceAgo(m, slot, 1000);
     const momentum = ago > 0 ? m.price / ago - 1 : 0;
-    if (breadthOk && dipFrac < 0.35 && momentum > -0.05) {
+    if (breadthOk && dipFrac < 0.25 && momentum > -0.05 && momentum < 0.5) {
       const score =
         b.buyers * 2 + Math.min(10, b.buyVol) + momentum * 20 - b.whaleShare * 5;
       out.push({ m, score, dip: false });
     } else if (
       m.confirmed &&
       dipFrac >= P.dipMin && dipFrac <= P.dipMax &&
-      b.buyers >= 3 && b.buyVol >= 0.9 * Math.max(b.sellVol, 0.01) &&
-      b.whaleShare <= 0.55
+      b.buyers >= 7 && b.buyVol >= 1.6 * Math.max(b.sellVol, 0.01) &&
+      b.whaleShare <= 0.4
     ) {
       // dip-ladder only on a mint that already proved breadth strength
       out.push({ m, score: b.buyers + dipFrac * 10, dip: true });
@@ -366,16 +375,16 @@ function maybeEntries(orders: Order[]): void {
 
   // ---- distinct pace-keeper probes ----
   const distinct = tradedMints.size;
-  const expected = P.distinctTarget * frac;
+  const expected = P.distinctTarget * Math.min(1, frac * 1.6); // front-load: finish distinct by ~3.75h
   const behind = expected - distinct;
   const paceShort =
     distinct < P.distinctTarget &&
-    hours > 0.25 &&
-    (behind >= 1.5 || (frac > 0.55 && distinct < 20));
+    hours > 0.1 &&
+    (behind >= 0 || (frac > 0.4 && distinct < 20));
   if (
     paceShort && hours < 5.6 && probeLossSol < P.probeLossBudget &&
     probeOut + P.probeSize <= P.probeBudgetOut + 1e-9 &&
-    positions.size < 5 && probeCount < (behind >= 4 ? 2 : 1)
+    positions.size < 5 && probeCount < 3
   ) {
     const cand = probeCandidate(curSlot);
     if (cand) buyOrder(cand, P.probeSize, true, orders);
@@ -383,7 +392,7 @@ function maybeEntries(orders: Order[]): void {
 
   // ---- main earned-ceiling entries ----
   if (halted || hours >= P.noNewAfterH || pnl >= P.bankStopPnl) return;
-  if (mainCount >= P.maxMainPositions) return;
+  if (mainCount >= P.maxMainPositions + (bankedSol >= 0.25 ? 1 : 0)) return;
   if (curSlot - lastMainEntrySlot < P.entryCooldownSlots) return;
   if (regimeNegative(curSlot)) return; // broad negative breadth: stand in cash
   let size = P.baseSize;
