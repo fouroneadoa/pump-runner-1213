@@ -5,8 +5,8 @@
 // Idea (round 2): round 1 showed a hard take-profit cap amputates the right
 // tail, scalp edges die to the 2-slot fill latency plus ~125bps/side fees,
 // and distinct-mint pace (9) missed the 20-coin guardrail. So: enter only
-// breadth-confirmed mints (or dips on confirmed-strength mints), exit with a
-// right-skew ladder (sell thirds at +30%/+100%, wide trailing runner), let
+// breadth-confirmed mints (or re-confirmed dips on proven mints), exit with a
+// right-skew ladder (bank half at +15%, to 3/4 at +40%, trailing 1/4 runner), let
 // the exposure ceiling be *earned* by banked profit, and run tiny probes
 // purely to keep distinct-mint pace above the guardrail.
 
